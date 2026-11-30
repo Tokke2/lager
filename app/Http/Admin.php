@@ -204,6 +204,9 @@ final class Admin
         }
 
         $halso = \TDL\Support\HalsoKontroll::kor();
+        $aktivaFel = []; $loggfel = false;
+        try { $aktivaFel = \TDL\Support\TekniskLogg::lista(); }
+        catch (\Throwable $e) { $loggfel = true; }
 
         Vyer::rendera('admin_system', [
             'titel' => 'Systemstatus',
@@ -230,6 +233,7 @@ final class Admin
             'basUrlPublik' => \TDL\Http\ArtikelQr::adressArPublik(),
             'bildStatistik' => \TDL\Support\Bilder::statistik(),
             'installningar' => Installningar::alla(),
+            'aktivaFel' => $aktivaFel, 'loggfel' => $loggfel,
             'backupLage' => Backupkontroll::lage(),
             'backupMaxDygn' => (int) Installningar::hamta('backup_max_dygn'),
         ]);
@@ -282,6 +286,15 @@ final class Admin
         ]);
         \TDL\Support\HalsoKontroll::rensaCache();
         flash('ok', 'Inställningarna är sparade.');
+        omdirigera('/admin/system');
+    }
+
+    public static function teknisktFelAtgardat(): void
+    {
+        $konto = Auth::kravRoll('admin');
+        Sakerhet::kravCsrf();
+        \TDL\Support\TekniskLogg::atgarda(post('id'), post('version'), (string) $konto['id']);
+        flash('ok', 'Felposten är markerad som åtgärdad. Om felet återkommer visas det igen.');
         omdirigera('/admin/system');
     }
 

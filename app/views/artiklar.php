@@ -40,11 +40,12 @@
 </form>
 
 <div class="kort" style="margin-top:14px">
+    <div id="artikelkolumner" hidden></div>
     <div class="tabell-rull">
-    <table class="kort-tabell">
+    <table class="kort-tabell" data-artikelkolumner>
         <thead>
         <tr>
-            <th>Artikel</th><th>Nr</th><th>Plats</th><th class="dold-mobil">Kategori</th><th>Saldohantering</th><th class="tal">Totalt</th><th>Per arbetsställe</th><th class="dold-mobil">Bilder</th><th></th>
+            <th data-kolumn="artikel">Artikel</th><th data-kolumn="nummer">Nr</th><th data-kolumn="plats">Plats</th><th data-kolumn="kategori" class="dold-mobil">Kategori</th><th data-kolumn="sparning">Saldohantering</th><th data-kolumn="totalt" class="tal">Totalt</th><th data-kolumn="arbetsstalle">Per arbetsställe</th><th data-kolumn="bilder" class="dold-mobil">Bilder</th><th data-kolumn="atgarder"></th>
         </tr>
         </thead>
         <tbody>
@@ -104,9 +105,10 @@
             </tr>
         <?php endforeach; ?>
         <?php if ($rader === []): ?>
-            <tr><td colspan="8" class="dampad">Inga artiklar matchar sökningen.</td></tr>
+                    <tr><td colspan="9" class="dampad">Inga artiklar matchar sökningen.</td></tr>
         <?php endif; ?>
         </tbody>
     </table>
     </div>
 </div>
+<script src="<?= e(tdl_tillgang('assets/kolumner.js')) ?>" defer></script>

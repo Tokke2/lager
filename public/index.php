@@ -72,6 +72,19 @@ if (PHP_SAPI === 'cli-server') {
     }
 }
 
+// Logga bara tekniska metadata – aldrig URL, indata, PIN eller sessioner.
+// Fel i loggningen får inte hindra lagerarbete, men rapporteras till serverloggen.
+register_shutdown_function(static function (): void {
+    try {
+        $sista = error_get_last();
+        if (is_array($sista) && in_array($sista['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR, E_USER_ERROR], true)) {
+            \TDL\Support\TekniskLogg::fel('Serverfel', ($sista['file'] ?? '') . ':' . ($sista['line'] ?? 0), request_id());
+        }
+        $status = http_response_code();
+        \TDL\Support\TekniskLogg::anrop(is_int($status) && $status >= 100 ? $status : 200);
+    } catch (\Throwable $e) { error_log('Tadega Lager: teknisk logg kunde inte skrivas.'); }
+});
+
 // Begränsad städning av roterade tekniska loggar, aldrig historik eller arkiv.
 \TDL\Support\Loggstadning::vidAnvandning();
 
@@ -258,6 +271,7 @@ try {
         $rutt === '/admin/system/backup' && $metod === 'POST' => \TDL\Http\Admin::systemBackup(),
         $rutt === '/admin/system/installningar' && $metod === 'POST' => \TDL\Http\Admin::systemInstallningar(),
         $rutt === '/admin/system/ordlista' && $metod === 'POST' => \TDL\Http\Admin::ordlistaSpara(),
+        $rutt === '/admin/system/fel/atgarda' && $metod === 'POST' => \TDL\Http\Admin::teknisktFelAtgardat(),
         $rutt === '/offline' && $metod === 'GET' => \TDL\Http\Sidor::offline(),
         $rutt === '/sw.js' && $metod === 'GET' => \TDL\Http\Sidor::serviceWorker(),
         $rutt === '/site.webmanifest' && $metod === 'GET' => \TDL\Http\Sidor::manifest(),
@@ -287,6 +301,10 @@ try {
     };
 } catch (AppFel $e) {
     $kod = $e->httpKod ?? 400;
+    if ($kod >= 500) {
+        try { \TDL\Support\TekniskLogg::fel('Serverfel', get_class($e) . ':' . $e->getFile() . ':' . $e->getLine(), request_id()); }
+        catch (\Throwable $loggfel) { error_log('Tadega Lager: tekniskt fel kunde inte registreras.'); }
+    }
     if ($kod === 403) {
         http_response_code(403);
         echo '<!doctype html><meta charset="utf-8"><p>' . e($e->getMessage()) . '</p><p><a href="/">Tillbaka</a></p>';
@@ -299,7 +317,9 @@ try {
     $tillbaka = ($varden === null || $varden === ($_SERVER['HTTP_HOST'] ?? '')) ? $tillbaka : '/';
     omdirigera($tillbaka);
 } catch (\Throwable $e) {
-    error_log('Tadega Lager [' . request_id() . ']: ' . $e->getMessage());
+    try { \TDL\Support\TekniskLogg::fel('Tekniskt undantag', get_class($e) . ':' . $e->getFile() . ':' . $e->getLine(), request_id()); }
+    catch (\Throwable $loggfel) { error_log('Tadega Lager: tekniskt fel kunde inte registreras.'); }
+    error_log('Tadega Lager [' . request_id() . ']: tekniskt undantag.');
     http_response_code(500);
     echo '<!doctype html><meta charset="utf-8"><h1>Ett tekniskt fel inträffade</h1><p>Referens: '
         . e(request_id()) . '</p><p><a href="/">Tillbaka</a></p>';

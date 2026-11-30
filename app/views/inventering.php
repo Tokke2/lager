@@ -72,7 +72,7 @@ $procent = $lage['antal_artiklar'] > 0
 <!-- Skanna -->
 <div class="kort">
     <h2>Skanna en enhet</h2>
-    <form method="post" action="<?= e(u('/inventering/' . (e($session['id'])) . '/skanna')) ?>" style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+    <form method="post" action="<?= e(u('/inventering/' . (e($session['id'])) . '/skanna')) ?>" data-inventeringskamera style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
         <input type="hidden" name="_csrf" value="<?= e($csrf) ?>">
         <div class="falt" style="flex:1 1 260px;margin:0">
             <label for="enhetskod">Enhetskod (handscanner eller kamera)</label>
@@ -82,9 +82,14 @@ $procent = $lage['antal_artiklar'] > 0
         <button type="submit" class="primar">Räkna</button>
         <button type="button" id="starta-kamera" class="knapp">Kamera</button>
     </form>
+    <div class="kamera-box"><video id="kamera" playsinline muted></video></div>
+    <button type="button" id="kamera-ficklampa" hidden aria-pressed="false">Tänd ficklampan</button>
+    <p id="kamera-status" class="falt-hjalp" aria-live="polite">Kameran är avstängd.</p>
     <p class="falt-hjalp" style="margin-top:8px">
         En skanning räknar enheten i rätt artikel automatiskt – du behöver inte välja artikel först.
+        Kameran startar endast när du trycker på knappen; manuell inmatning finns kvar.
     </p>
+    <script src="<?= e(tdl_tillgang('assets/jsqr.js')) ?>" defer></script>
 </div>
 <?php endif; ?>
 

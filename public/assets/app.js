@@ -475,19 +475,26 @@ document.addEventListener('DOMContentLoaded', function () {
     var atgang = document.querySelector('[data-atgang]');
     if (atgang) TDLAtgang(atgang);
 
-    // Skanna-sidan: kamera startas först vid knapptryck (integritet + prestanda)
+    // Kamera startas först vid knapptryck. Inventering använder samma skyddade
+    // POST-formulär som manuell skanning; den allmänna skannern använder GET.
     var kameraKnapp = document.getElementById('starta-kamera');
     var kameraVideo = document.getElementById('kamera');
     if (kameraKnapp && kameraVideo && typeof TDLKamera === 'function') {
-        TDLKamera({
-            ean: true,
-            onKod: function (kod) {
-                var form = document.getElementById('manuell-form');
-                var url = new URL(form.action, window.location.href);
-                url.searchParams.set('kod', kod);
-                window.location.href = url.toString();
-            }
-        });
+        var inventeringsForm = document.querySelector('[data-inventeringskamera]');
+        if (inventeringsForm) {
+            TDLKamera({ onKod: function () { skickaForm(inventeringsForm); } });
+        } else {
+            TDLKamera({
+                ean: true,
+                onKod: function (kod) {
+                    var form = document.getElementById('manuell-form');
+                    if (!form) return;
+                    var url = new URL(form.action, window.location.href);
+                    url.searchParams.set('kod', kod);
+                    window.location.href = url.toString();
+                }
+            });
+        }
     }
 
     // Skanna-sidan: fyll i fältet direkt om koden kom via ?kod=

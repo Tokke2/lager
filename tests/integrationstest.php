@@ -3205,6 +3205,50 @@ prov('VAL-07B returplats för QR-enhet bevarar identitet och ursprungligt ställ
     krav(\TDL\Support\Historik::verifiera(Json::las('historik')) === [], 'historikkedjan är intakt');
 });
 
+prov('LOG-03 tekniska fel, arkiv och sju dygns retention', function () {
+    $nu = time();
+    \TDL\Support\TekniskLogg::anrop(200, $nu);
+    \TDL\Support\TekniskLogg::fel('Tekniskt undantag', 'hemlig-pin-1234', 'abc123', $nu);
+    $list = \TDL\Support\TekniskLogg::lista(); $fel = reset($list); $id = $fel['id'];
+    krav(!str_contains((string) file_get_contents(TDL_LOGG . '/fel.log'), 'hemlig-pin-1234'), 'signatur lagras inte i klartext');
+    $version = \TDL\Support\TekniskLogg::version($fel);
+    \TDL\Support\TekniskLogg::fel('Tekniskt undantag', 'hemlig-pin-1234', 'abc124', $nu);
+    kastar(fn () => \TDL\Support\TekniskLogg::atgarda($id, $version), 'ändrats');
+    touch(TDL_LOGG . '/app.log', $nu - 86400); touch(TDL_LOGG . '/fel.log', $nu - 86400);
+    \TDL\Support\TekniskLogg::arkivera($nu);
+    $arkiv = glob(TDL_LOGG . '/*.log-*') ?: [];
+    krav(count($arkiv) >= 2 && !is_file(TDL_LOGG . '/app.log') && !is_file(TDL_LOGG . '/fel.log'), 'båda gårdagens loggar arkiveras');
+    krav(isset(\TDL\Support\TekniskLogg::lista()[$id]), 'olöst fel finns kvar efter arkivering');
+    \TDL\Support\Loggstadning::rensa(TDL_LOGG, $nu + 8 * 86400);
+    foreach ($arkiv as $gammal) krav(!file_exists($gammal), 'arkiv äldre än sju dygn tas bort');
+    krav(isset(\TDL\Support\TekniskLogg::lista()[$id]), 'olöst fel finns kvar när arkiv rensas');
+    $fel = \TDL\Support\TekniskLogg::lista()[$id];
+    \TDL\Support\TekniskLogg::atgarda($id, \TDL\Support\TekniskLogg::version($fel));
+    krav(!isset(\TDL\Support\TekniskLogg::lista()[$id]), 'åtgärdat fel lämnar aktiva listan');
+    \TDL\Support\TekniskLogg::fel('Tekniskt undantag', 'hemlig-pin-1234', 'abc125', $nu);
+    krav(isset(\TDL\Support\TekniskLogg::lista()[$id]), 'återkommet fel blir aktivt igen');
+});
+prov('LOG-04 en skadad fellista skrivs inte över', function () {
+    $fil = TDL_LOGG . '/aktiva-fel.json';
+    $fore = file_get_contents($fil);
+    file_put_contents($fil, '{trasig json');
+    kastar(fn () => \TDL\Support\TekniskLogg::fel('Serverfel', 'test', 'ref1'), 'skadad');
+    krav(file_get_contents($fil) === '{trasig json', 'skadad data har inte skrivits över');
+    file_put_contents($fil, $fore);
+});
+prov('UPD-03 extra programfiler och länkar upptäcks utan att storage läses', function () {
+    $dir = TDL_STORAGE . '/upd-extra'; @mkdir($dir . '/app/del', 0700, true); @mkdir($dir . '/public', 0700, true); @mkdir($dir . '/storage', 0700, true);
+    file_put_contents($dir . '/app/bootstrap.php', 'a'); file_put_contents($dir . '/public/index.php', 'b');
+    file_put_contents($dir . '/app/del/extra.php', 'x'); file_put_contents($dir . '/storage/privat', 'secret');
+    $lank = @symlink($dir . '/storage', $dir . '/app/extern');
+    $blob = static fn ($path, $data) => ['path'=>$path, 'type'=>'blob', 'mode'=>'100644', 'sha'=>hash('sha1', 'blob ' . strlen($data) . "\0" . $data)];
+    $r = \TDL\Support\Uppdateringskontroll::jamforTrad(['truncated'=>false, 'tree'=>[$blob('app/bootstrap.php', 'a'), $blob('public/index.php', 'b')]], $dir);
+    krav(in_array('app/del/extra.php', $r['extra'], true), 'extra fil visas');
+    if ($lank) krav(in_array('app/extern (symbolisk länk)', $r['extra'], true), 'länken visas och följs inte');
+    krav(!str_contains(implode(',', $r['extra']), 'privat'), 'storage genomsöks inte');
+    if ($lank) @unlink($dir . '/app/extern'); @unlink($dir . '/app/del/extra.php'); @unlink($dir . '/app/bootstrap.php'); @unlink($dir . '/public/index.php'); @unlink($dir . '/storage/privat'); @rmdir($dir . '/app/del'); @rmdir($dir . '/app'); @rmdir($dir . '/public'); @rmdir($dir . '/storage'); @rmdir($dir);
+});
+
 /* ---------------------------------------------------------- Sammanställning */
 echo "Tadega Lager – integrationstest\n";
 echo str_repeat('=', 60) . "\n";

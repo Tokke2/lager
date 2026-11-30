@@ -45,10 +45,11 @@ här; hitta inte på deras innebörd och ändra inte en annan checkout.
   Olösta fel måste fortsatt finnas i felloggens aktiva fellista. Radera inte
   inventeringsarkiv eller Lager-historik med denna regel. Rensning ska bara
   omfatta avsedda tekniska loggar, utan att följa symboliska länkar.
-- Status: `Loggstadning` rensar i dag vissa redan roterade tekniska loggar;
-  automatisk daglig arkivering samt en fullständig aktiv fellogg och hantering
-  av åtgärdade fel är ännu inte implementerade. Se
-  `dokument/21_varumarke-uppdatering-loggar.md`. Påstå inte att det är klart.
+- Status: `TekniskLogg` arkiverar appens egna loggar vid skrivning eller via
+  schemalagd körning och för en åtgärdbar lista över vissa tekniska fel.
+  Listan täcker inte alla möjliga fel; separat schemaläggning behövs för
+  garanterad daglig körning. Påstå inte att komplett loggning är klar. Se
+  `dokument/21_varumarke-uppdatering-loggar.md`.
 - Inga tysta beroende- eller gränssnittsbrott: bevara befintliga API:er,
   användarflöden, filformat, lagrad data, roller och befintliga integrationer.
   Om en ändring måste bryta kompatibilitet, redovisa den uttryckligen, fråga

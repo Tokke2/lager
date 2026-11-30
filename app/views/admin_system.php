@@ -79,6 +79,27 @@ $halsoFarg = $halso['niva'] === 'fel' ? 'fel' : ($halso['niva'] === 'varning' ? 
 <?php endif; ?>
 
 <div class="kort">
+    <h2>Registrerade aktiva tekniska fel</h2>
+    <p class="falt-hjalp">Listan omfattar fångade tekniska undantag, vissa serverfel och fatala PHP-fel efter att loggningen startat. Den visar inte alla möjliga fel i server, klient eller externa tjänster. Känsliga felmeddelanden och indata sparas inte.</p>
+    <?php if ($loggfel ?? false): ?>
+        <p class="flash fel">Fellistan kunde inte läsas. Kontrollera loggkatalogen; detta betyder inte att alla fel är åtgärdade.</p>
+    <?php elseif (($aktivaFel ?? []) === []): ?>
+        <p>Inga registrerade aktiva tekniska fel.</p>
+    <?php else: foreach ($aktivaFel as $fel): if (!is_array($fel) || !isset($fel['id'], $fel['typ'], $fel['senast'], $fel['antal'])) continue; ?>
+        <div class="kort">
+            <p><strong><?= e((string) $fel['typ']) ?></strong> · <?= (int) $fel['antal'] ?> tillfällen · senast <?= e(sv_tid((string) $fel['senast'])) ?><br>
+            Referens: <span class="mono"><?= e((string) ($fel['referens'] ?? '')) ?></span> · Fel-id: <span class="mono"><?= e((string) $fel['id']) ?></span></p>
+            <form method="post" action="<?= e(u('/admin/system/fel/atgarda')) ?>" data-bekrafta="Markera detta fel som åtgärdat?">
+                <input type="hidden" name="_csrf" value="<?= e($csrf) ?>">
+                <input type="hidden" name="id" value="<?= e((string) $fel['id']) ?>">
+                <input type="hidden" name="version" value="<?= e(\TDL\Support\TekniskLogg::version($fel)) ?>">
+                <button type="submit" class="liten">Markera åtgärdat</button>
+            </form>
+        </div>
+    <?php endforeach; endif; ?>
+</div>
+
+<div class="kort">
     <h2>Uppdatering av webbappen</h2>
     <p>Jämför installerade programfiler med den senaste GitHub-releasen från den tillåtna grenens aktuella commit.</p>
     <p class="falt-hjalp">Kontrollen installerar inte kod. Den verifierar inte en releases signatur och ersätter inte test och säkerhetskopiering. Inga ordinarie säkerhetskopior raderas.</p>

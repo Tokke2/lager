@@ -1503,3 +1503,9 @@ body.energispar .kommando::backdrop { backdrop-filter: none; }
 
 /* Versionsjämförelsens filnamn måste få plats även på smala skärmar. */
 .uppdateringsfil { overflow-wrap: anywhere; }
+
+/* Tangentbordstillgängliga kolumnverktyg på artikellistan. */
+.kolumnverktyg { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding: 12px 0; }
+.kolumnverktyg label { display: flex; flex-direction: column; flex: 1 1 150px; min-width: 0; }
+.kolumnverktyg select { max-width: 100%; }
+.kolumnverktyg p { flex: 1 0 100%; margin: 0; }

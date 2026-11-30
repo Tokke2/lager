@@ -20,8 +20,11 @@ saknas, ligger efter eller pekar på en annan gren avbryts kontrollen med fel.
 
 För varje versionshanterad programfil i `app/`, `public/`, `bin/`, `brand/`
 och `index.php` jämförs GitHubs Git-blobhash med filens innehåll på servern.
-Ändrade, saknade och otillgängliga filer visas. Extra lokala filer och
-filrättigheter kontrolleras inte; `storage/` läses eller ändras inte. GitHub
+Ändrade, saknade och otillgängliga filer visas. Extra lokala filer eller
+symboliska länkar i programkatalogerna listas för manuell granskning utan att
+raderas eller följa länkar; filrättigheter kontrolleras inte. Extra filer i
+rotkatalogen utanför programkatalogerna kontrolleras inte och `storage/` läses
+eller ändras inte. GitHub
 använder Git SHA-1 för blobbarna: detta visar filskillnader men är **inte** en
 kryptografisk signatur eller garanti för paketets ursprung. Kontroll kräver
 utgående HTTPS, TLS och tillgänglig GitHub-API-kvot. Fel redovisas som fel,
@@ -57,6 +60,19 @@ schemalägg t.ex. dagligen:
 0 3 * * * /usr/bin/php /sokvag/till/lager/bin/rensa-tekniska-loggar.php
 ```
 
-Cron eller logrotate måste självt rotera aktiva loggar om sådana produceras;
-appen tar inte bort eller roterar aktiva loggar. Kör schemaläggningen även
-på webbhotell där ingen besöker appen under längre tid.
+Appens nya `app.log` innehåller tid och HTTP-status för webbanrop som når
+frontkontrollern. `fel.log` innehåller metadata om fångade tekniska undantag,
+vissa serverfel och fatala PHP-fel efter att loggningen startat. Inga URL:er,
+formulärdata, PIN-koder, sessioner eller felmeddelanden sparas där. Fel-id är
+ett hashat fingeravtryck, inte en felbeskrivning. Administratören kan markera
+registrerade fel som åtgärdade under Systemstatus; återkommande fel blir aktiva
+på nytt. Olösta fel lagras separat i `aktiva-fel.json` och raderas inte av
+sjudagarsregeln. Det är **inte** en komplett lista över alla möjliga fel:
+exempelvis klientfel, serverfel före bootstrap och externa tjänster täcks inte.
+
+Appens två egna loggar roteras när de skrivs första gången en ny UTC-dag och
+vid körning av cron-kommandot ovan. För daglig arkivering även när ingen
+använder appen måste kommandot schemaläggas. Andra tjänsters aktiva loggar
+kräver egen rotation, exempelvis logrotate. Rensningen omfattar bara roterade
+tekniska filer, aldrig den aktiva fellistan, inventeringsarkiv eller historik.
+Kontrollera driftens separata serverloggar och deras sekretessinställningar.

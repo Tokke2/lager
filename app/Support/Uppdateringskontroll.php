@@ -44,8 +44,8 @@ final class Uppdateringskontroll
     /**
      * Jämför enbart releasens versionshanterade programfiler, aldrig storage/.
      * GitHub anger Git SHA-1 (blob-header + innehåll), inte en signatur.
-     * Extra lokala filer och filrättigheter ingår inte i jämförelsen.
-     * @return array{antal:int,oforandrade:int,andrade:array,saknade:array,otillgangliga:array}
+     * Extra lokala filer visas separat; filrättigheter kontrolleras inte.
+     * @return array{antal:int,oforandrade:int,andrade:array,saknade:array,otillgangliga:array,extra:array}
      */
     public static function jamforTrad(array $trad, string $rot): array
     {
@@ -84,8 +84,35 @@ final class Uppdateringskontroll
             else $resultat['andrade'][] = $path;
         }
         if ($resultat['antal'] === 0 || !isset($sedda['app/bootstrap.php'], $sedda['public/index.php'])) throw new AppFel('Releasens fillista saknar nödvändiga appfiler.', 502);
-        foreach (['andrade', 'saknade', 'otillgangliga'] as $nyckel) sort($resultat[$nyckel], SORT_STRING);
+        $resultat['extra'] = self::extraFiler($rot, $sedda);
+        foreach (['andrade', 'saknade', 'otillgangliga', 'extra'] as $nyckel) sort($resultat[$nyckel], SORT_STRING);
         return $resultat;
+    }
+
+    /** Lista extra filer i programkataloger utan att följa symboliska länkar. */
+    private static function extraFiler(string $rot, array $forvantade): array
+    {
+        $extra = []; $antal = 0; $rot = rtrim($rot, '/');
+        $vandra = static function (string $rel, int $djup) use (&$vandra, &$extra, &$antal, $rot, $forvantade): void {
+            if ($djup > 32 || ++$antal > 50000) throw new AppFel('Den lokala fillistan är för stor eller djup. Ingen fullständig jämförelse gjordes.', 503);
+            $sokvag = $rot . '/' . $rel;
+            if (is_link($sokvag)) {
+                if (!isset($forvantade[$rel])) $extra[] = $rel . ' (symbolisk länk)';
+                return;
+            }
+            if (is_dir($sokvag)) {
+                $objekt = @scandir($sokvag);
+                if ($objekt === false) throw new AppFel('En programkatalog kunde inte läsas. Ingen fullständig jämförelse gjordes.', 503);
+                foreach ($objekt as $namn) if ($namn !== '.' && $namn !== '..') $vandra($rel . '/' . $namn, $djup + 1);
+            } elseif (!isset($forvantade[$rel])) {
+                $extra[] = $rel;
+            }
+        };
+        foreach (['app', 'public', 'bin', 'brand'] as $katalog) {
+            $sokvag = $rot . '/' . $katalog;
+            if (is_link($sokvag) || file_exists($sokvag)) $vandra($katalog, 0);
+        }
+        return $extra;
     }
 
     private static function hamta(string $vag): array
