@@ -3249,6 +3249,81 @@ prov('UPD-03 extra programfiler och länkar upptäcks utan att storage läses', 
     if ($lank) @unlink($dir . '/app/extern'); @unlink($dir . '/app/del/extra.php'); @unlink($dir . '/app/bootstrap.php'); @unlink($dir . '/public/index.php'); @unlink($dir . '/storage/privat'); @rmdir($dir . '/app/del'); @rmdir($dir . '/app'); @rmdir($dir . '/public'); @rmdir($dir . '/storage'); @rmdir($dir);
 });
 
+
+/* ---------------------------------------------------------- SJÄLVLÄKNING */
+prov('SJL-01 en redan färdig transaktion kan städas utan att ändra data', function () use ($admin) {
+    $id = gmdate('YmdHis') . '-' . bin2hex(random_bytes(4));
+    $fil = TDL_JOURNAL . '/' . $id . '.json';
+    $original = Json::las('historik');
+    $historik = $original;
+    $post = ['typ' => 'uttag', 'antal' => 2];
+    Historik::appenda($historik, [$post], $admin, $id);
+    $artiklar = Json::las('artiklar');
+    try {
+        Las::under(function () use ($historik) { Json::skriv('historik', $historik); });
+        file_put_contents($fil, tdl_json(['txid'=>$id, 'nya_filer'=>['artiklar'=>$artiklar], 'historik_poster'=>[$post]]));
+        $fore = file_get_contents(Json::sokvag('artiklar'));
+        krav(\TDL\Support\Sjalvlakning::slutfardigJournal(), 'den färdiga journalen ska städas');
+        krav(!file_exists($fil), 'journalen ska tas bort');
+        krav(file_get_contents(Json::sokvag('artiklar')) === $fore, 'artiklar ska inte skrivas om');
+        krav(Json::las('historik') === $historik, 'historik ska inte skrivas om');
+    } finally {
+        @unlink($fil);
+        Las::under(function () use ($original) { Json::skriv('historik', $original); });
+    }
+});
+prov('SJL-02 ofullständig, okänd och skadad journal lämnas orörd', function () use ($admin) {
+    $id = gmdate('YmdHis') . '-' . bin2hex(random_bytes(4));
+    $fil = TDL_JOURNAL . '/' . $id . '.json';
+    $artiklar = Json::las('artiklar');
+    $artiklar['poster'][] = ['id' => 'INTE-SPARAD'];
+    try {
+        $data = tdl_json(['txid'=>$id, 'nya_filer'=>['artiklar'=>$artiklar], 'historik_poster'=>[]]);
+        file_put_contents($fil, $data);
+        krav(!\TDL\Support\Sjalvlakning::slutfardigJournal(), 'ofärdig journal ska inte köras');
+        krav(file_get_contents($fil) === $data, 'journalen ska bevaras');
+        kastar(function () use ($admin) {
+            Las::under(function () use ($admin) {
+                $tx = new \TDL\Support\Transaktion('uttag', $admin);
+                $tx->historik(['typ'=>'uttag', 'antal'=>1]);
+                $tx->spara();
+            });
+        }, 'tidigare transaktion');
+        file_put_contents($fil, '{trasig');
+        krav(!\TDL\Support\Sjalvlakning::slutfardigJournal(), 'skadad journal får inte tas bort');
+        krav(file_get_contents($fil) === '{trasig', 'skadad journal bevaras');
+    } finally { @unlink($fil); }
+});
+prov('SJL-03 journal med historik som saknas eller är skadad bevaras', function () {
+    $id = gmdate('YmdHis') . '-' . bin2hex(random_bytes(4));
+    $fil = TDL_JOURNAL . '/' . $id . '.json';
+    try {
+        file_put_contents($fil, tdl_json(['txid'=>$id, 'nya_filer'=>[], 'historik_poster'=>[['typ'=>'uttag']]]));
+        krav(!\TDL\Support\Sjalvlakning::slutfardigJournal(), 'saknad historik ska stoppa');
+        krav(file_exists($fil), 'journalen ska bevaras');
+    } finally { @unlink($fil); }
+});
+
+prov('SJL-04 flera journaler och avvikande historik lämnas kvar', function () use ($admin) {
+    $id = gmdate('YmdHis') . '-' . bin2hex(random_bytes(4));
+    $fil = TDL_JOURNAL . '/' . $id . '.json';
+    $annan = TDL_JOURNAL . '/extra.json';
+    $original = Json::las('historik');
+    $historik = $original;
+    Historik::appenda($historik, [['typ'=>'uttag', 'antal'=>2]], $admin, $id);
+    try {
+        Las::under(function () use ($historik) { Json::skriv('historik', $historik); });
+        file_put_contents($fil, tdl_json(['txid'=>$id, 'nya_filer'=>[], 'historik_poster'=>[['typ'=>'uttag', 'antal'=>3]]]));
+        krav(!\TDL\Support\Sjalvlakning::slutfardigJournal(), 'avvikande historik får inte godtas');
+        file_put_contents($annan, '{}');
+        krav(!\TDL\Support\Sjalvlakning::slutfardigJournal(), 'flera journaler får inte städas automatiskt');
+        krav(file_exists($fil) && file_exists($annan), 'båda journalerna bevaras');
+    } finally {
+        @unlink($fil); @unlink($annan);
+        Las::under(function () use ($original) { Json::skriv('historik', $original); });
+    }
+});
+
 /* ---------------------------------------------------------- Sammanställning */
 echo "Tadega Lager – integrationstest\n";
 echo str_repeat('=', 60) . "\n";

@@ -104,10 +104,12 @@ if ($bas !== '' && $rutt !== '/') {
 }
 $metod = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
-// Kör inte med en avbruten transaktion i journalen.
-if (\TDL\Support\Las::oppnaJournaler() !== []) {
+// En kvarglömd, redan helt färdig transaktion kan avslutas säkert. Övriga
+// journaler lämnas orörda och appen stannar för manuell återhämtning.
+if (\TDL\Support\Las::oppnaJournaler() !== []
+    && !\TDL\Support\Sjalvlakning::slutfardigJournal()) {
     http_response_code(503);
-    echo 'Lagringen är i återhämtningsläge. Kör bin/aterhamta.php på servern.';
+    echo 'Lagringen är i återhämtningsläge. Granska journalen och kör bin/aterhamta.php på servern.';
     exit;
 }
 

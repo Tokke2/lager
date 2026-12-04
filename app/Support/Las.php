@@ -141,6 +141,11 @@ final class Transaktion
         if ($this->filer === [] && $this->historikPoster === []) {
             return;
         }
+        // Kontroll under skrivlåset: en annan begäran kan ha misslyckats efter
+        // att denna begäran passerade webbingångens journalgranskning.
+        if (Las::oppnaJournaler() !== []) {
+            throw new AppFel('En tidigare transaktion behöver återhämtas innan nya ändringar kan sparas.', 503);
+        }
 
         $nyaFiler = [];
         foreach ($this->filer as $nyckel => $innehall) {

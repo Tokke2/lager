@@ -41,14 +41,15 @@ jobs:
           kontrollera_gren
           tag="build-$COMMIT"
           git archive --format=zip --prefix=Lager/ "$COMMIT" > "$RUNNER_TEMP/lager.zip"
+          python3 verktyg/verifiera-release.py "$RUNNER_TEMP/lager.zip" "$COMMIT" "$RUNNER_TEMP/lager-filer.sha256"
           (cd "$RUNNER_TEMP" && sha256sum lager.zip > lager.zip.sha256)
           if gh release view "$tag" >/dev/null 2>&1; then
             befintlig="$(gh api "repos/Tokke2/lager/git/ref/tags/$tag" --jq '.object.sha')"
             test "$befintlig" = "$COMMIT"
           else
             gh release create "$tag" --target "$COMMIT" --title "Lager $COMMIT" \
-              --notes "Automatiskt byggd från den tillåtna grenens commit $COMMIT. Lagerdata ingår inte." --latest=false
+              --notes "Komplett versionshanterad projektkod från commit $COMMIT. ZIP och varje fil kontrolleras mot commiten; SHA-256-listor medföljer. Kunddata och installationens hemligheter ingår inte. Ta backup före installation." --latest=false
           fi
-          gh release upload "$tag" "$RUNNER_TEMP/lager.zip" "$RUNNER_TEMP/lager.zip.sha256" --clobber
+          gh release upload "$tag" "$RUNNER_TEMP/lager.zip" "$RUNNER_TEMP/lager.zip.sha256" "$RUNNER_TEMP/lager-filer.sha256" --clobber
           kontrollera_gren
           gh release edit "$tag" --latest
