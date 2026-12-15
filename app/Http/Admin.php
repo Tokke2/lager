@@ -239,6 +239,19 @@ final class Admin
         ]);
     }
 
+    /** Loggtext är endast tillgänglig för inloggad administratör. */
+    public static function loggar(): void
+    {
+        $konto = Auth::kravRoll('admin');
+        header('Cache-Control: no-store, private');
+        header('Pragma: no-cache');
+        $text = \TDL\Support\TekniskLogg::forKopiering();
+        Vyer::rendera('admin_loggar', [
+            'titel' => 'Kopiera tekniska loggar', 'konto' => $konto,
+            'aktiv' => 'system', 'loggtext' => $text,
+        ]);
+    }
+
     /** Spara larm- och säkerhetsinställningar. */
     /** Hälsokontrollen – hela listan (förslag 20). */
     public static function halsa(): void

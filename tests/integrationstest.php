@@ -3324,6 +3324,48 @@ prov('SJL-04 flera journaler och avvikande historik lämnas kvar', function () u
     }
 });
 
+
+prov('LOG-05 kopiering tar med egna aktiva och arkiverade loggar, inte andra filer', function () {
+    $dir = TDL_LOGG; $mark = 'UNIK-TESTLOGG-' . bin2hex(random_bytes(3));
+    $f = $dir . '/app.log-20990101010101'; $annan = $dir . '/privat.log-20990101010101';
+    try {
+        file_put_contents($f, $mark); file_put_contents($annan, 'HEMLIGT-ANNAT-INNEHALL');
+        $text = \TDL\Support\TekniskLogg::forKopiering();
+        krav(str_contains($text, $mark), 'arkiverad logg ska ingå');
+        krav(!str_contains($text, 'HEMLIGT-ANNAT-INNEHALL'), 'övriga filer får inte ingå');
+        krav(str_contains($text, '=== ' . basename($f) . ' ==='), 'filnamnet ska visas');
+    } finally { @unlink($f); @unlink($annan); }
+});
+prov('LOG-06 kopiering avvisar symbolisk länk och för stor logg utan avkortning', function () {
+    $f = TDL_LOGG . '/fel.log-20990101010102';
+    try {
+        if (@symlink(Json::sokvag('anvandare'), $f)) {
+            kastar(fn () => \TDL\Support\TekniskLogg::forKopiering(), 'vanlig fil');
+            @unlink($f);
+        }
+        file_put_contents($f, str_repeat('x', 10 * 1024 * 1024 + 1));
+        kastar(fn () => \TDL\Support\TekniskLogg::forKopiering(), 'större än 10 MB');
+    } finally { @unlink($f); }
+});
+prov('LOG-07 kopiering stöder komprimerat arkiv', function () {
+    if (!function_exists('gzencode')) return;
+    $f = TDL_LOGG . '/app.log-20990101010103.gz';
+    try {
+        file_put_contents($f, gzencode('ARKIVERAD TESTTEXT'));
+        krav(str_contains(\TDL\Support\TekniskLogg::forKopiering(), 'ARKIVERAD TESTTEXT'), 'gzip-text ska ingå');
+        file_put_contents($f, 'inte gzip');
+        kastar(fn () => \TDL\Support\TekniskLogg::forKopiering(), 'skadat');
+    } finally { @unlink($f); }
+});
+prov('LOG-08 kopieringens rutt och adminskydd finns', function () {
+    $route = file_get_contents(TDL_PUBLIC . '/index.php');
+    $admin = file_get_contents(TDL_APP . '/Http/Admin.php');
+    $vy = file_get_contents(TDL_APP . '/views/admin_loggar.php');
+    krav(str_contains($route, "'/admin/system/loggar'"), 'rutt saknas');
+    krav((bool) preg_match("/function loggar\\(\\).*?kravRoll\\('admin'\\).*?forKopiering/s", $admin), 'adminskydd saknas');
+    krav(str_contains($vy, 'e($loggtext)'), 'texten måste HTML-kodas');
+});
+
 /* ---------------------------------------------------------- Sammanställning */
 echo "Tadega Lager – integrationstest\n";
 echo str_repeat('=', 60) . "\n";

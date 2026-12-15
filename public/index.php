@@ -269,6 +269,7 @@ try {
         $rutt === '/admin/varumarke/aterstall' && $metod === 'POST' => \TDL\Http\Admin::varumarkeAterstall(),
         $rutt === '/admin/uppdatering/kontrollera' && $metod === 'POST' => \TDL\Http\Admin::uppdateringKontrollera(),
         $rutt === '/admin/system' && $metod === 'GET' => \TDL\Http\Admin::system(),
+        $rutt === '/admin/system/loggar' && $metod === 'GET' => \TDL\Http\Admin::loggar(),
         $rutt === '/admin/halsa' && $metod === 'GET' => \TDL\Http\Admin::halsa(),
         $rutt === '/admin/system/backup' && $metod === 'POST' => \TDL\Http\Admin::systemBackup(),
         $rutt === '/admin/system/installningar' && $metod === 'POST' => \TDL\Http\Admin::systemInstallningar(),

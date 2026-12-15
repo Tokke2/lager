@@ -80,6 +80,7 @@ $halsoFarg = $halso['niva'] === 'fel' ? 'fel' : ($halso['niva'] === 'varning' ? 
 
 <div class="kort">
     <h2>Registrerade aktiva tekniska fel</h2>
+    <p><a class="knapp" href="<?= e(u('/admin/system/loggar')) ?>">Kopiera tekniska loggar</a></p>
     <p class="falt-hjalp">Listan omfattar fångade tekniska undantag, vissa serverfel och fatala PHP-fel efter att loggningen startat. Den visar inte alla möjliga fel i server, klient eller externa tjänster. Känsliga felmeddelanden och indata sparas inte.</p>
     <?php if ($loggfel ?? false): ?>
         <p class="flash fel">Fellistan kunde inte läsas. Kontrollera loggkatalogen; detta betyder inte att alla fel är åtgärdade.</p>

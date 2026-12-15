@@ -108,6 +108,44 @@ final class TekniskLogg
         });
     }
 
+    /** Samla endast appens egna tekniska loggar. Aldrig tyst avkortning. */
+    public static function forKopiering(): string
+    {
+        return self::last(static function (): string {
+            $namn = [];
+            foreach (new \DirectoryIterator(TDL_LOGG) as $fil) {
+                $n = $fil->getFilename();
+                if (!preg_match('/^(?:(?:app|fel)\.log(?:[.-][0-9]{1,14})?(?:\.gz)?|aktiva-fel\.json)$/D', $n)) continue;
+                if ($fil->isLink() || !$fil->isFile()) throw new AppFel('En loggfil är inte en vanlig fil. Ingen kopia skapades.', 503);
+                $namn[] = $n;
+            }
+            sort($namn, SORT_STRING);
+            if (count($namn) > 200) throw new AppFel('För många loggfiler för kopiering. Ingen kopia skapades.', 503);
+            $max = 10 * 1024 * 1024;
+            $ut = '';
+            foreach ($namn as $n) {
+                $fil = TDL_LOGG . '/' . $n;
+                $gzip = str_ends_with($n, '.gz');
+                if (is_link($fil) || !is_file($fil) || !is_readable($fil)) throw new AppFel('En loggfil kunde inte läsas. Ingen kopia skapades.', 503);
+                if ($gzip && !function_exists('gzdecode')) throw new AppFel('Komprimerade loggar kan inte läsas på servern. Ingen kopia skapades.', 503);
+                $f = @fopen($fil, 'rb');
+                if ($f === false) throw new AppFel('En loggfil kunde inte öppnas. Ingen kopia skapades.', 503);
+                try {
+                    $raw = stream_get_contents($f, $max + 1);
+                    if ($raw === false || !feof($f)) throw new AppFel('En loggfil kunde inte läsas fullständigt eller är större än 10 MB.', 503);
+                } finally { fclose($f); }
+                if (strlen($raw) > $max) throw new AppFel('Loggarna är större än 10 MB. Ingen kopia skapades; hämta loggarna från servern.', 503);
+                $text = $gzip ? @gzdecode($raw, $max + 1) : $raw;
+                if (!is_string($text)) throw new AppFel('Ett komprimerat loggarkiv är skadat eller för stort. Ingen kopia skapades.', 503);
+                if (strlen($ut) + strlen($text) > $max) throw new AppFel('Loggarna är större än 10 MB. Ingen kopia skapades; hämta loggarna från servern.', 503);
+                if (!mb_check_encoding($text, 'UTF-8') || str_contains($text, "\0")) throw new AppFel('En loggfil innehåller ogiltig text. Ingen kopia skapades.', 503);
+                $ut .= "=== " . $n . " ===\n" . $text . "\n";
+                if (strlen($ut) > $max) throw new AppFel('Loggarna är större än 10 MB. Ingen kopia skapades; hämta loggarna från servern.', 503);
+            }
+            return $ut === '' ? 'Inga tekniska loggfiler finns.' : $ut;
+        });
+    }
+
     public static function lista(): array
     {
         return self::last(static function (): array { return self::lasAktiva(); });
